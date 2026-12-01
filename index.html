@@ -51,12 +51,11 @@ button:disabled{opacity:.6}
 
   <div id="v-huella" class="oculto">
     <button type="button" class="huella" id="b-huella"><span>👆</span>Entrar con huella</button>
-    <button type="button" class="lnk" id="b-clave">Entrar con la clave</button>
   </div>
 
   <form id="v-clave" class="oculto" autocomplete="off">
     <input type="password" id="clave" placeholder="Clave del visor">
-    <label class="ch" id="l-usar"><input type="checkbox" id="usar" checked> Usar huella la próxima vez</label>
+    <p class="sub" id="aviso-h" style="margin:0 0 14px;font-size:13px">La primera vez se pide la clave y luego registrar tu huella. Después se entra solo con la huella.</p>
     <button type="submit" id="b-entrar">Entrar</button>
   </form>
 
@@ -119,7 +118,7 @@ function vigilar(){$('v').onload=function(){setTimeout(function(){try{var d=$('v
 // ---------- huella (WebAuthn, con PRF cuando el celular lo permite) ----------
 var hayHuella=false;
 async function revisarHuella(){try{hayHuella=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){hayHuella=false}
-  if(!hayHuella){$('l-usar').classList.add('oculto');$('usar').checked=false}}
+  if(!hayHuella)$('aviso-h').textContent='Este celular no tiene lector de huella o bloqueo de pantalla configurado: se entra con la clave.'}
 var PRF_SAL=enc.encode('visor-po-app huella v1');
 async function llaveAes(prf){var k=await crypto.subtle.importKey('raw',prf,'HKDF',false,['deriveKey']);
   return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:enc.encode('vpo')},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
@@ -152,15 +151,16 @@ async function entrarHuella(){var R=leerReg();if(!R)return;
     msg(e&&e.name==='NotAllowedError'?'Huella cancelada. Vuelve a intentarlo.':'No se pudo usar la huella: '+(e&&e.message||e),'err')}}
 
 $('b-huella').onclick=entrarHuella;
-$('b-clave').onclick=function(){ver('v-clave');$('l-usar').classList.add('oculto');$('usar').checked=false;msg('');$('clave').focus()};
 $('b-olvidar').onclick=function(){if(!confirm('¿Olvidar la huella en este celular? La próxima vez se pedirá la clave.'))return;
-  olvidar();$('b-olvidar').classList.add('oculto');ver('v-clave');$('l-usar').classList.toggle('oculto',!hayHuella);$('usar').checked=hayHuella;msg('Huella olvidada.','ok')};
+  olvidar();$('b-olvidar').classList.add('oculto');ver('v-clave');msg('Huella olvidada. Ingresa la clave y registra la huella de nuevo.','ok')};
 $('v-clave').onsubmit=async function(ev){ev.preventDefault();var c=$('clave').value;if(!c)return;
   $('b-entrar').disabled=true;msg('Revisando la clave…');
   try{var llave=await derivar(c);
     if(!await probar(llave)){msg('Clave incorrecta.','err');$('b-entrar').disabled=false;$('clave').value='';return}
-    if($('usar').checked&&hayHuella){msg('Registra tu huella para la próxima vez…');
-      try{await registrar(llave)}catch(e){msg('No se registró la huella (se entra igual).','err')}}
+    if(hayHuella){msg('Ahora registra tu huella…');
+      try{await registrar(llave)}catch(e){$('b-entrar').disabled=false;
+        msg(e&&e.name==='NotAllowedError'?'Debes registrar tu huella para entrar. Toca «Entrar» de nuevo.':'No se pudo registrar la huella: '+(e&&e.message||e),'err');return}
+      msg('Huella registrada.','ok')}
     await abrir(llave)}
   catch(e){msg(e&&e.message==='descarga'?'Sin conexión: no se pudo descargar el visor.':'Error: '+(e&&e.message||e),'err');$('b-entrar').disabled=false}};
 
