@@ -1,0 +1,212 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<title>Visor PO</title>
+<meta name="theme-color" content="#0b1530">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Visor PO">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="icon" href="icon-192.png">
+<link rel="apple-touch-icon" href="icon-192.png">
+<style>
+*{box-sizing:border-box}
+html,body{margin:0;height:100%;background:#0b1530;color:#dbe6ff;font:16px/1.4 "Segoe UI",Arial,sans-serif}
+iframe{position:fixed;inset:0;width:100%;height:100%;border:0;background:#0b1530;display:none}
+#pan{position:fixed;inset:0;display:flex;align-items:center;justify-content:center;padding:24px}
+.caja{width:100%;max-width:360px;background:#13224a;border:1px solid #2c4a80;border-radius:16px;padding:28px 22px;text-align:center}
+.caja img{width:76px;height:76px;border-radius:16px;margin-bottom:10px}
+h1{font-size:21px;margin:0 0 4px;color:#fff}
+.sub{font-size:14px;color:#9fb3d9;margin:0 0 20px}
+input[type=password]{width:100%;padding:13px 14px;border-radius:10px;border:1px solid #2c4a80;background:#0a1228;color:#fff;font-size:17px;text-align:center;margin-bottom:12px}
+label.ch{display:flex;align-items:center;justify-content:center;gap:8px;font-size:15px;color:#dbe6ff;margin:0 0 16px}
+label.ch input{width:20px;height:20px}
+button{font:inherit;cursor:pointer;width:100%;border-radius:12px;border:1px solid #4ea1ff;background:#2f7de1;color:#fff;font-size:17px;font-weight:600;padding:13px}
+button:disabled{opacity:.6}
+.huella{background:#0f3b2e;border:2px solid #22c55e;font-size:22px;padding:22px 14px;display:flex;align-items:center;justify-content:center;gap:12px}
+.huella span{font-size:40px;line-height:1}
+.lnk{background:none;border:none;color:#7ab8f5;font-size:14px;font-weight:400;text-decoration:underline;padding:8px;margin-top:10px;width:auto}
+.msg{min-height:20px;font-size:14px;margin-top:12px}
+.err{color:#fca5a5}.ok{color:#86efac}
+.oculto{display:none!important}
+#campana{position:fixed;right:12px;bottom:14px;z-index:20;width:52px;height:52px;border-radius:50%;padding:0;font-size:24px;background:rgba(19,34,74,.92);border:1.5px solid #4ea1ff;box-shadow:0 3px 10px rgba(0,0,0,.45);display:none}
+#campana.on{border-color:#22c55e}
+#hoja{position:fixed;inset:0;z-index:30;background:rgba(5,10,25,.7);display:none;align-items:flex-end;justify-content:center}
+#hoja .h{width:100%;max-width:480px;background:#13224a;border:1px solid #2c4a80;border-radius:18px 18px 0 0;padding:20px 18px 26px}
+#hoja h2{margin:0 0 6px;font-size:20px;color:#fff}#hoja p{margin:0 0 12px;font-size:14px;color:#9fb3d9}
+#hoja button{margin-top:10px}#hoja .sec{background:#1a2f5c;border-color:#2c4a80}
+#hoja input{width:100%;padding:11px 12px;border-radius:10px;border:1px solid #2c4a80;background:#0a1228;color:#fff;font-size:16px}
+#h-est{font-size:15px;color:#fff;margin-bottom:8px}
+</style>
+</head>
+<body>
+<!-- Espejo del Visor PO: muestra la página publicada en visor-po-chq sin modificarla.
+     Entrada con huella: la primera vez se escribe la clave; queda guardada en este celular
+     cifrada y protegida por la huella (WebAuthn). La clave nunca sale del teléfono. -->
+<div id="pan"><div class="caja">
+  <img src="icon-192.png" alt="">
+  <h1>Visor PO</h1>
+  <p class="sub" id="sub">Fallas en vivo CHQ</p>
+
+  <div id="v-huella" class="oculto">
+    <button type="button" class="huella" id="b-huella"><span>👆</span>Entrar con huella</button>
+    <button type="button" class="lnk" id="b-clave">Entrar con la clave</button>
+  </div>
+
+  <form id="v-clave" class="oculto" autocomplete="off">
+    <input type="password" id="clave" placeholder="Clave del visor">
+    <label class="ch" id="l-usar"><input type="checkbox" id="usar" checked> Usar huella la próxima vez</label>
+    <button type="submit" id="b-entrar">Entrar</button>
+  </form>
+
+  <div class="msg" id="msg"></div>
+  <button type="button" class="lnk oculto" id="b-olvidar">Olvidar huella en este celular</button>
+</div></div>
+<iframe id="v" title="Visor PO" allow="autoplay"></iframe>
+<button type="button" id="campana" title="Avisos de fallas">🔔</button>
+<div id="hoja"><div class="h">
+  <h2>🔔 Avisos de fallas</h2>
+  <p>Te llega una notificación cuando una falla de red supera 1.000 clientes, aunque la app esté cerrada. El ícono queda con un punto rojo hasta que la abras.</p>
+  <div id="h-est"></div>
+  <div id="h-nom"><input type="text" id="nom" placeholder="Nombre de este celular (ej. Hans)" maxlength="30"></div>
+  <button type="button" id="b-act">Activar avisos en este celular</button>
+  <button type="button" class="sec" id="b-comp">📤 Compartir código de avisos</button>
+  <button type="button" class="sec" id="b-prob">Probar cómo se ve una notificación</button>
+  <button type="button" class="sec" id="b-olv2">Olvidar huella en este celular</button>
+  <button type="button" class="lnk" id="b-cer" style="width:100%">Cerrar</button>
+  <div class="msg" id="h-msg"></div>
+</div></div>
+
+<script>
+(function(){
+'use strict';
+var BASE='../visor-po-chq/', VISOR=BASE+'?app=1', LS='vpoapp_huella', VAPID='BLMHv8dJcXtnb3Brz-jtVF1sanfsxOrSuaSdLUW-YyUfc8Pi6r6U0_Cd6MYc1HRKFSkbQkf4VVWTPX11v9-tLNI';
+var $=function(id){return document.getElementById(id)};
+var enc=new TextEncoder();
+var hex2b=function(h){var b=new Uint8Array(h.length/2);for(var i=0;i<b.length;i++)b[i]=parseInt(h.substr(i*2,2),16);return b};
+var b2hex=function(b){return Array.prototype.map.call(new Uint8Array(b),function(x){return('0'+x.toString(16)).slice(-2)}).join('')};
+var b64=function(b){return btoa(String.fromCharCode.apply(null,new Uint8Array(b)))};
+var unb64=function(s){return Uint8Array.from(atob(s),function(c){return c.charCodeAt(0)})};
+function msg(t,c){$('msg').className='msg '+(c||'');$('msg').textContent=t||''}
+function ver(id){['v-huella','v-clave'].forEach(function(x){$(x).classList.toggle('oculto',x!==id)})}
+function leerReg(){try{return JSON.parse(localStorage.getItem(LS)||'null')}catch(e){return null}}
+function guardarReg(o){try{localStorage.setItem(LS,JSON.stringify(o))}catch(e){}}
+function olvidar(){try{localStorage.removeItem(LS)}catch(e){}}
+
+// Datos de la página publicada: la sal de la clave (se lee de la página, así sigue sirviendo si cambia)
+var SAL=null;
+async function sal(){if(SAL)return SAL;var r=await fetch(BASE,{cache:'no-cache'});var t=await r.text();
+  var m=/SAL\s*=\s*'([0-9a-f]+)'/i.exec(t),it=/ITER\s*=\s*(\d+)/.exec(t);if(!m)throw new Error('No pude leer la página del visor');
+  SAL={sal:m[1],iter:it?+it[1]:250000,ls:'visorPO_llave_'+m[1]};return SAL}
+async function derivar(clave){var S=await sal();
+  var base=await crypto.subtle.importKey('raw',enc.encode(clave),'PBKDF2',false,['deriveBits']);
+  return b2hex(await crypto.subtle.deriveBits({name:'PBKDF2',salt:hex2b(S.sal),iterations:S.iter,hash:'SHA-256'},base,256))}
+// comprueba la llave abriendo el informe cifrado (igual que la página)
+async function probar(llave){var r=await fetch(BASE+'datos.bin',{cache:'no-cache'});if(!r.ok)throw new Error('descarga');
+  var buf=new Uint8Array(await r.arrayBuffer());var k=await crypto.subtle.importKey('raw',hex2b(llave),'AES-GCM',false,['decrypt']);
+  try{await crypto.subtle.decrypt({name:'AES-GCM',iv:buf.slice(0,12)},k,buf.slice(12));return true}catch(e){return false}}
+
+// abrir el visor: deja la llave en la sesión (la página la usa sola) y muestra el espejo
+async function abrir(llave){var S=await sal();try{sessionStorage.setItem(S.ls,llave)}catch(e){}
+  $('v').src=VISOR;$('v').style.display='block';$('pan').style.display='none';$('campana').style.display='block';vigilar();estadoAvisos()}
+// si la página vuelve a pedir la clave (la clave cambió), se olvida la huella y se pide de nuevo
+function vigilar(){$('v').onload=function(){setTimeout(function(){try{var d=$('v').contentDocument,f=d&&d.getElementById('f');
+  if(f&&d.getElementById('clave')&&f.style.display!=='none'&&/clave/i.test(d.getElementById('msg').textContent||'')){
+    olvidar();$('v').style.display='none';$('pan').style.display='flex';ver('v-clave');$('b-olvidar').classList.add('oculto');
+    msg('La clave del visor cambió. Ingrésala de nuevo.','err')}}catch(e){}},2500)}}
+
+// ---------- huella (WebAuthn, con PRF cuando el celular lo permite) ----------
+var hayHuella=false;
+async function revisarHuella(){try{hayHuella=!!(window.PublicKeyCredential&&await PublicKeyCredential.isUserVerifyingPlatformAuthenticatorAvailable())}catch(e){hayHuella=false}
+  if(!hayHuella){$('l-usar').classList.add('oculto');$('usar').checked=false}}
+var PRF_SAL=enc.encode('visor-po-app huella v1');
+async function llaveAes(prf){var k=await crypto.subtle.importKey('raw',prf,'HKDF',false,['deriveKey']);
+  return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:new Uint8Array(32),info:enc.encode('vpo')},k,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function pedirHuella(idB64){
+  var o={publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),rpId:location.hostname,userVerification:'required',timeout:60000,
+    allowCredentials:[{type:'public-key',id:unb64(idB64),transports:['internal']}],extensions:{prf:{eval:{first:PRF_SAL}}}}};
+  var c=await navigator.credentials.get(o);var x=c.getClientExtensionResults&&c.getClientExtensionResults();
+  return (x&&x.prf&&x.prf.results&&x.prf.results.first)||null}
+async function registrar(llave){
+  var c=await navigator.credentials.create({publicKey:{challenge:crypto.getRandomValues(new Uint8Array(32)),
+    rp:{name:'Visor PO',id:location.hostname},user:{id:crypto.getRandomValues(new Uint8Array(16)),name:'visor-po',displayName:'Visor PO'},
+    pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],
+    authenticatorSelection:{authenticatorAttachment:'platform',userVerification:'required',residentKey:'preferred'},
+    timeout:60000,extensions:{prf:{eval:{first:PRF_SAL}}}}});
+  var id=b64(c.rawId),x=c.getClientExtensionResults&&c.getClientExtensionResults(),prf=x&&x.prf&&x.prf.results&&x.prf.results.first;
+  if(!prf&&x&&x.prf&&x.prf.enabled){try{prf=await pedirHuella(id)}catch(e){prf=null}}
+  if(prf){var k=await llaveAes(prf),iv=crypto.getRandomValues(new Uint8Array(12));
+    var ct=await crypto.subtle.encrypt({name:'AES-GCM',iv:iv},k,enc.encode(llave));
+    guardarReg({id:id,modo:'prf',iv:b64(iv),ct:b64(ct)})}
+  else guardarReg({id:id,modo:'uv',ll:llave})}   // celular sin PRF: la llave queda guardada y solo se usa después de la huella
+
+async function entrarHuella(){var R=leerReg();if(!R)return;
+  $('b-huella').disabled=true;msg('Pon tu dedo en el lector…');
+  try{var prf=await pedirHuella(R.id),llave;
+    if(R.modo==='prf'){if(!prf)throw new Error('Este celular no devolvió la llave de la huella');
+      var k=await llaveAes(prf);llave=new TextDecoder().decode(await crypto.subtle.decrypt({name:'AES-GCM',iv:unb64(R.iv)},k,unb64(R.ct)))}
+    else llave=R.ll;
+    msg('Abriendo…','ok');await abrir(llave)}
+  catch(e){$('b-huella').disabled=false;
+    msg(e&&e.name==='NotAllowedError'?'Huella cancelada. Vuelve a intentarlo.':'No se pudo usar la huella: '+(e&&e.message||e),'err')}}
+
+$('b-huella').onclick=entrarHuella;
+$('b-clave').onclick=function(){ver('v-clave');$('l-usar').classList.add('oculto');$('usar').checked=false;msg('');$('clave').focus()};
+$('b-olvidar').onclick=function(){if(!confirm('¿Olvidar la huella en este celular? La próxima vez se pedirá la clave.'))return;
+  olvidar();$('b-olvidar').classList.add('oculto');ver('v-clave');$('l-usar').classList.toggle('oculto',!hayHuella);$('usar').checked=hayHuella;msg('Huella olvidada.','ok')};
+$('v-clave').onsubmit=async function(ev){ev.preventDefault();var c=$('clave').value;if(!c)return;
+  $('b-entrar').disabled=true;msg('Revisando la clave…');
+  try{var llave=await derivar(c);
+    if(!await probar(llave)){msg('Clave incorrecta.','err');$('b-entrar').disabled=false;$('clave').value='';return}
+    if($('usar').checked&&hayHuella){msg('Registra tu huella para la próxima vez…');
+      try{await registrar(llave)}catch(e){msg('No se registró la huella (se entra igual).','err')}}
+    await abrir(llave)}
+  catch(e){msg(e&&e.message==='descarga'?'Sin conexión: no se pudo descargar el visor.':'Error: '+(e&&e.message||e),'err');$('b-entrar').disabled=false}};
+
+var REG=null;
+if('serviceWorker' in navigator)navigator.serviceWorker.register('sw.js').then(function(r){REG=r;limpiar()}).catch(function(){});
+
+// ---------- avisos push: el punto rojo se quita al abrir la app ----------
+function limpiar(){try{if(navigator.clearAppBadge)navigator.clearAppBadge().catch(function(){})}catch(e){}
+  try{(REG?Promise.resolve(REG):navigator.serviceWorker.ready).then(function(r){return r.getNotifications()}).then(function(ns){ns.forEach(function(n){n.close()})}).catch(function(){})}catch(e){}}
+document.addEventListener('visibilitychange',function(){if(document.visibilityState==='visible')limpiar()});
+var hayPush=('serviceWorker' in navigator)&&('PushManager' in window)&&('Notification' in window);
+function hmsg(t,c){$('h-msg').className='msg '+(c||'');$('h-msg').textContent=t||''}
+function u8(b64u){var p='='.repeat((4-b64u.length%4)%4),r=atob((b64u+p).replace(/-/g,'+').replace(/_/g,'/'));return Uint8Array.from(r,function(c){return c.charCodeAt(0)})}
+function b64u(s){return btoa(unescape(encodeURIComponent(s))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')}
+async function suscripcion(){if(!hayPush)return null;var r=await navigator.serviceWorker.ready;return r.pushManager.getSubscription()}
+async function estadoAvisos(){var e=$('h-est'),s=null;try{s=await suscripcion()}catch(x){}
+  try{$('nom').value=localStorage.getItem('vpoapp_nombre')||$('nom').value}catch(x){}
+  $('campana').classList.toggle('on',!!s);
+  if(!hayPush){e.textContent='Este celular o navegador no permite notificaciones de la app.';['b-act','b-comp','b-prob','h-nom'].forEach(function(i){$(i).classList.add('oculto')});return}
+  if(Notification.permission==='denied'){$('b-comp').classList.add('oculto');e.textContent='⛔ Las notificaciones están bloqueadas. Actívalas en Ajustes del celular → Apps → Visor PO (o Chrome) → Notificaciones.';return}
+  e.textContent=s?'✅ Avisos activos en este celular.':'Avisos apagados en este celular.';
+  $('b-act').textContent=s?'Volver a activar (renovar)':'Activar avisos en este celular';$('b-comp').classList.toggle('oculto',!s);$('h-nom').classList.toggle('oculto',!!s&&!!$('nom').value)}
+$('campana').onclick=function(){hmsg('');estadoAvisos();$('hoja').style.display='flex'};
+$('b-cer').onclick=function(){$('hoja').style.display='none'};
+$('hoja').onclick=function(ev){if(ev.target===$('hoja'))$('hoja').style.display='none'};
+$('b-act').onclick=async function(){try{var nom=$('nom').value.trim()||'Celular';try{localStorage.setItem('vpoapp_nombre',nom)}catch(x){}
+  if(await Notification.requestPermission()!=='granted'){hmsg('No diste permiso para notificaciones.','err');estadoAvisos();return}
+  var r=await navigator.serviceWorker.ready,old=await r.pushManager.getSubscription();if(old&&$('b-act').textContent.indexOf('renovar')>=0)await old.unsubscribe();
+  await r.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:u8(VAPID)});
+  await estadoAvisos();hmsg('Listo. Ahora toca «Compartir código de avisos» y pégalo en el PC remoto (una sola vez).','ok')}
+  catch(e){hmsg('No se pudo activar: '+(e&&e.message||e),'err')}};
+$('b-comp').onclick=async function(){try{var s=await suscripcion();if(!s){hmsg('Primero activa los avisos.','err');return}
+  var j=s.toJSON();j.nombre=($('nom').value.trim()||localStorage.getItem('vpoapp_nombre')||'Celular');var cod='VPO1:'+b64u(JSON.stringify(j));
+  var txt='Código de avisos Visor PO ('+j.nombre+'). Pegar en una línea de C:\\PublicarVisorPO\\avisos_push\\suscripciones.txt\n\n'+cod;
+  if(navigator.share){await navigator.share({title:'Código avisos Visor PO',text:txt});hmsg('Código compartido.','ok')}
+  else{await navigator.clipboard.writeText(cod);hmsg('Código copiado. Pégalo en suscripciones.txt del PC remoto.','ok')}}
+  catch(e){if(!(e&&e.name==='AbortError'))hmsg('No se pudo compartir: '+(e&&e.message||e),'err')}};
+$('b-prob').onclick=async function(){try{if(await Notification.requestPermission()!=='granted'){hmsg('No diste permiso para notificaciones.','err');return}
+  var r=await navigator.serviceWorker.ready;await r.showNotification('🚨 Falla de red: 1.234 clientes (prueba)',{body:'Quillota · Orden 1741504-1 · esto es solo una prueba',icon:'icon-192.png',badge:'badge-96.png',tag:'prueba-local',vibrate:[300,150,300]});
+  hmsg('Notificación de prueba mostrada. Para probar que llega desde el PC usa «avisar_push.bat prueba».','ok')}catch(e){hmsg('No se pudo mostrar: '+(e&&e.message||e),'err')}};
+$('b-olv2').onclick=function(){if(!confirm('¿Olvidar la huella en este celular? La próxima vez se pedirá la clave.'))return;olvidar();hmsg('Huella olvidada: la próxima vez se pedirá la clave.','ok')};
+
+(async function(){await revisarHuella();var R=leerReg();
+  if(R&&hayHuella){ver('v-huella');$('b-olvidar').classList.remove('oculto');$('sub').textContent='Toca el botón y usa tu huella';entrarHuella()}
+  else{ver('v-clave');$('sub').textContent='Ingresa la clave del visor'}})();
+})();
+</script>
+</body>
+</html>
